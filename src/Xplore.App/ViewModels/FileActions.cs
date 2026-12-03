@@ -178,17 +178,32 @@ public sealed class FileActions
             return;
 
         var paths = items.Select(i => i.Entry.Path).ToList();
+        var folders = items.ToDictionary(i => i.Entry.Path, i => i.Entry.IsDirectory);
         await _runner.RunAsync(async () =>
         {
-            await FileOperations.DeleteAsync(paths, permanent);
-            _actions.Record(new DeleteAction(paths, items.Select(i => i.Entry.IsDirectory).ToList(), permanent));
+            var deleted = await FileOperations.DeleteAsync(paths, permanent, DecideAsync);
+            if (deleted.Count > 0)
+            {
+                _actions.Record(new DeleteAction(deleted, deleted.Select(p => folders[p]).ToList(), permanent));
+            }
+
             await _folder.RefreshAsync();
         });
     }
 
+    // The failures of a batch operation are put to the user one by one, once every element has been tried.
+    private Task<FailureChoice> DecideAsync(BatchFailure<string> failure) =>
+        _prompts.ChooseOnFailureAsync(ShortName(failure.Item), failure.Error.Message, failure.Number, failure.Total);
+
+    private static string ShortName(string path)
+    {
+        var name = Path.GetFileName(path.TrimEnd('\\'));
+        return name.Length > 0 ? name : path;
+    }
+
     private async Task<IReadOnlyList<string>> TransferAsync(IEnumerable<string> paths, string destDir, bool move)
     {
-        var pairs = await FileOperations.TransferPairsAsync(paths, destDir, move);
+        var pairs = await FileOperations.TransferPairsAsync(paths, destDir, move, DecideAsync);
         var done = pairs.Where(p => p.From != p.To).ToList();
         if (done.Count > 0)
         {
@@ -200,9 +215,13 @@ public sealed class FileActions
 
     private async Task<IReadOnlyList<string>> MakeShortcuts(IReadOnlyList<string> targets, string destDir)
     {
-        var links = await FileOperations.CreateShortcutsAsync(targets, destDir);
-        _actions.Record(new ShortcutAction(links.Zip(targets, (l, t) => (l, t)).ToList()));
-        return links;
+        var made = await FileOperations.CreateShortcutsAsync(targets, destDir, DecideAsync);
+        if (made.Count > 0)
+        {
+            _actions.Record(new ShortcutAction([.. made]));
+        }
+
+        return [.. made.Select(m => m.Link)];
     }
 
     private async Task NewItem(bool isFolder)

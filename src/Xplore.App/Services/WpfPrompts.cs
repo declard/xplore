@@ -1,6 +1,7 @@
 using Xplore.Core.Localization;
 using System.Windows;
 using Xplore.App.ViewModels;
+using Xplore.Core.Operations;
 using Xplore.Core.Settings;
 
 namespace Xplore.App;
@@ -15,6 +16,14 @@ public sealed class WpfPrompts : IUserPrompts
 
     public Task<bool> ConfirmAsync(string question) =>
         OnUi(() => MessageBox.Show(question, Loc.Get("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
+
+    public Task<FailureChoice> ChooseOnFailureAsync(string item, string error, int number, int total) =>
+        OnUi(() =>
+        {
+            var window = new FailureWindow(item, error, number, total) { Owner = Application.Current.MainWindow };
+            window.ShowDialog();
+            return window.Choice;
+        });
 
     public Task<bool> ConfirmDeleteAsync(IReadOnlyList<ItemViewModel> items, bool permanent) =>
         OnUi(() => new DeleteConfirmWindow(items, permanent) { Owner = Application.Current.MainWindow }.ShowDialog() == true);

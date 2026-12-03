@@ -86,15 +86,17 @@ public static class FileOperations
         paths.ToList().ForEach(p => Stores.Delete(p, recycle: !permanent));
 
     public static IReadOnlyList<string> CreateShortcuts(IEnumerable<string> targets, string destDir) =>
-        targets.ToList().Select(target =>
-        {
-            if (!Stores.Has(target, StoreCapabilities.RealPath) || !Stores.Has(destDir, StoreCapabilities.RealPath))
-                throw new IOException(Loc.Get("Error.PhoneShortcut"));
+        targets.ToList().Select(target => CreateShortcut(target, destDir)).ToList();
 
-            var lnk = UniquePath(destDir, Loc.Format("Default.ShortcutName", Path.GetFileName(target.TrimEnd('\\'))), ".lnk");
-            Shortcuts.Create(lnk, target);
-            return lnk;
-        }).ToList();
+    private static string CreateShortcut(string target, string destDir)
+    {
+        if (!Stores.Has(target, StoreCapabilities.RealPath) || !Stores.Has(destDir, StoreCapabilities.RealPath))
+            throw new IOException(Loc.Get("Error.PhoneShortcut"));
+
+        var lnk = UniquePath(destDir, Loc.Format("Default.ShortcutName", Path.GetFileName(target.TrimEnd('\\'))), ".lnk");
+        Shortcuts.Create(lnk, target);
+        return lnk;
+    }
 
     public static IReadOnlyList<string> Transfer(IEnumerable<string> sources, string destDir, bool move) =>
         TransferPairs(sources, destDir, move).Select(p => p.To).ToList();
@@ -115,6 +117,29 @@ public static class FileOperations
     public static Task<string> CreateFileAsync(string dir) => Task.Run(() => CreateFile(dir));
 
     public static Task<string> RenameAsync(string path, string newName) => Task.Run(() => Rename(path, newName));
+
+    // The batch forms below carry on past a failing element and put each failure to `decide`; they return what was done.
+    public static async Task<IReadOnlyList<string>> DeleteAsync(IEnumerable<string> paths, bool permanent, Func<BatchFailure<string>, Task<FailureChoice>> decide)
+    {
+        var result = await Batch.RunAsync(paths, p => Task.Run(() =>
+        {
+            Stores.Delete(p, recycle: !permanent);
+            return p;
+        }), decide);
+        return [.. result.Done.Select(d => d.Item)];
+    }
+
+    public static async Task<IReadOnlyList<(string From, string To)>> TransferPairsAsync(IEnumerable<string> sources, string destDir, bool move, Func<BatchFailure<string>, Task<FailureChoice>> decide)
+    {
+        var result = await Batch.RunAsync(sources, s => Task.Run(() => TransferOne(s, destDir, move)), decide);
+        return [.. result.Done.Select(d => (From: d.Item, To: d.Result))];
+    }
+
+    public static async Task<IReadOnlyList<(string Link, string Target)>> CreateShortcutsAsync(IEnumerable<string> targets, string destDir, Func<BatchFailure<string>, Task<FailureChoice>> decide)
+    {
+        var result = await Batch.RunAsync(targets, t => Sta.Run(() => CreateShortcut(t, destDir)), decide);
+        return [.. result.Done.Select(d => (Link: d.Result, Target: d.Item))];
+    }
 
     public static Task DeleteAsync(IEnumerable<string> paths, bool permanent = false)
     {
