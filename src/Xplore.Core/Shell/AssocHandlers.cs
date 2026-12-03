@@ -74,6 +74,22 @@ public static class AssocHandlers
         return found;
     }
 
+    // Some registered handlers (e.g. stale packaged apps) refuse to describe themselves; they are left out.
+    private static (string Id, string Name, string? Icon)? Describe(IAssocHandler handler)
+    {
+        try
+        {
+            handler.GetName(out var id);
+            handler.GetUIName(out var name);
+            handler.GetIconLocation(out var iconPath, out var iconIndex);
+            return (id, name, iconPath is { Length: > 0 } ? $"{iconPath},{iconIndex}" : null);
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
     // Calls visit for each handler until it returns true.
     private static void Visit(string path, int filter, Func<string, string, string?, IAssocHandler, bool> visit)
     {
@@ -87,11 +103,7 @@ public static class AssocHandlers
             {
                 try
                 {
-                    handler.GetName(out var id);
-                    handler.GetUIName(out var name);
-                    handler.GetIconLocation(out var iconPath, out var iconIndex);
-                    var icon = iconPath is { Length: > 0 } ? $"{iconPath},{iconIndex}" : null;
-                    if (visit(id, name, icon, handler))
+                    if (Describe(handler) is var (id, name, icon) && visit(id, name, icon, handler))
                         return;
                 }
                 finally

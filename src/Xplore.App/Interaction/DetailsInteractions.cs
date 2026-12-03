@@ -6,7 +6,6 @@ using System.Windows.Threading;
 using Xplore.App.ViewModels;
 using Xplore.Core.Model;
 using Xplore.Core.Navigation;
-using Xplore.Core.Settings;
 
 namespace Xplore.App.Interaction;
 
@@ -83,13 +82,28 @@ public sealed class DetailsInteractions
         if (_watchedTab is not null)
         {
             _watchedTab.Files.RenameStarted -= OnRenameStarted;
+            _watchedTab.SelectionRevealed -= OnSelectionRevealed;
         }
 
         _watchedTab = Tab;
         if (_watchedTab is not null)
         {
             _watchedTab.Files.RenameStarted += OnRenameStarted;
+            _watchedTab.SelectionRevealed += OnSelectionRevealed;
         }
+    }
+
+    private void OnSelectionRevealed(ItemViewModel item) =>
+        _window.Dispatcher.BeginInvoke(() => Reveal(item), DispatcherPriority.ContextIdle);
+
+    private void Reveal(ItemViewModel item)
+    {
+        if (item.IsRenaming)
+            return;
+
+        Details.ScrollIntoView(item);
+        Details.UpdateLayout();
+        (Details.ItemContainerGenerator.ContainerFromItem(item) as ListViewItem)?.Focus();
     }
 
     public void SelectionChanged() => Tab?.SetSelection(Details.SelectedItems.Cast<ItemViewModel>());

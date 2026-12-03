@@ -9,7 +9,10 @@ using Xplore.Core.Storage;
 using Xplore.Core.Settings;
 using Xplore.Core.Shell;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
@@ -192,6 +195,9 @@ public sealed class TabViewModel : ObservableObject, IFolderContext, IDisposable
 
     IReadOnlyList<ItemViewModel> IFolderContext.Selection => _selection;
 
+    // Raised when a refresh was asked to select items (a new item, a paste), so the view can bring the first one into sight.
+    public event Action<ItemViewModel>? SelectionRevealed;
+
     public void SetSelection(IEnumerable<ItemViewModel> selection)
     {
         _selection = [.. selection];
@@ -200,7 +206,8 @@ public sealed class TabViewModel : ObservableObject, IFolderContext, IDisposable
 
     public Task NavigateToAsync(string? path) => ShowAsync(_history.Navigate(path));
 
-    public Task ReloadAsync() => ShowAsync(_history, SelectedPaths);
+    // Read from the items, not the view's selection, which lags behind a rebuild until the list reports it.
+    public Task ReloadAsync() => ShowAsync(_history, Items.Where(i => i.IsSelected).Select(i => i.Entry.Path));
 
     public async Task DevicesChangedAsync()
     {
@@ -241,9 +248,19 @@ public sealed class TabViewModel : ObservableObject, IFolderContext, IDisposable
         await _runner.RunAsync(async () =>
         {
             var local = await Task.Run(() => Stores.ToLocalFile(path));
-            Process.Start(new ProcessStartInfo(local) { UseShellExecute = true });
+            try
+            {
+                Process.Start(new ProcessStartInfo(local) { UseShellExecute = true });
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is ErrorNoAssociation or CoAppNotFound)
+            {
+                ShellVerbs.OpenWith(local, new WindowInteropHelper(Application.Current.MainWindow).Handle);
+            }
         });
     }
+
+    private const int ErrorNoAssociation = 1155;
+    private const int CoAppNotFound = unchecked((int)0x800401F5);
 
     public async Task<IReadOnlyList<FsEntry>> SubfoldersAsync(string? path)
     {
@@ -348,6 +365,11 @@ public sealed class TabViewModel : ObservableObject, IFolderContext, IDisposable
         _entries = entries;
         Address.Reset(target.Current);
         Rebuild(request.Select ?? []);
+        if (Items.FirstOrDefault(i => i.IsSelected) is { } first && request.Select is not null)
+        {
+            SelectionRevealed?.Invoke(first);
+        }
+
         if (changedFolder || !_watcher.IsWatching)
         {
             _watcher.Watch(target.Current is { } current && _fs.CapabilitiesOf(current).HasFlag(LocationCapabilities.Watch) ? current : null);
