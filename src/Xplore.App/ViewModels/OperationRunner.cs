@@ -1,3 +1,4 @@
+using Xplore.Core.Logging;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
@@ -25,6 +26,7 @@ public sealed class OperationRunner(IUserPrompts prompts)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception or COMException)
         {
+            Log.Warning("Operation failed", ex);
             await prompts.ReportErrorAsync(ex.Message);
         }
     }

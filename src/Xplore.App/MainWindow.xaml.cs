@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Xplore.Core.Logging;
 using System.Windows.Threading;
 using Xplore.App.Interaction;
 using Xplore.App.ViewModels;
@@ -84,12 +85,19 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
+        Log.Info("Closing: saving the session");
         try
         {
             await Main.SaveSessionAsync();
         }
+        catch (Exception ex)
+        {
+            Log.Error("Saving the session failed", ex);
+            throw;
+        }
         finally
         {
+            Log.Info("Closing: session step finished");
             _sessionSaved = true;
             _ = Dispatcher.BeginInvoke(Close);
         }
