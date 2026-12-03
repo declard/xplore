@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:Xplore.App.Localization"
         xmlns:local="clr-namespace:Xplore.App"
+        xmlns:ui="clr-namespace:Xplore.App.Interaction"
         Title="Xplore" Icon="app.ico" Width="1100" Height="700" FontFamily="Segoe UI" FontSize="12" Background="White"
         PreviewKeyDown="Window_PreviewKeyDown" PreviewMouseDown="Window_PreviewMouseDown">
     <Window.InputBindings>
@@ -445,7 +446,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <TreeView x:Name="Tree" Grid.Column="0" BorderThickness="0" ItemsSource="{Binding Tree.Nodes}" ItemContainerStyle="{StaticResource TreeItem}"
+                <TreeView x:Name="Tree" Grid.Column="0" ui:SmoothScrolling.Enabled="True" BorderThickness="0" ItemsSource="{Binding Tree.Nodes}" ItemContainerStyle="{StaticResource TreeItem}"
                           AllowDrop="True" DragOver="Tree_DragOver" Drop="Tree_Drop"
                           PreviewMouseLeftButtonDown="Tree_MouseDown" PreviewMouseRightButtonDown="Tree_MouseDown" PreviewMouseRightButtonUp="Tree_RightClick" PreviewMouseMove="Tree_MouseMove" PreviewKeyDown="Tree_PreviewKeyDown">
                     <TreeView.ItemTemplate>
@@ -486,7 +487,7 @@
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <ListView x:Name="Details" BorderThickness="0" FocusVisualStyle="{x:Null}" ItemsSource="{Binding Items}"
+                <ListView x:Name="Details" ui:SmoothScrolling.Enabled="True" VirtualizingPanel.ScrollUnit="Pixel" BorderThickness="0" FocusVisualStyle="{x:Null}" ItemsSource="{Binding Items}"
                           SelectionMode="Extended" ItemContainerStyle="{StaticResource ListItem}" AllowDrop="True"
                           SelectionChanged="Details_SelectionChanged" GridViewColumnHeader.Click="Header_Click"
                           ContextMenuOpening="Details_ContextMenuOpening" PreviewKeyDown="Details_PreviewKeyDown" PreviewTextInput="Details_TextInput"
