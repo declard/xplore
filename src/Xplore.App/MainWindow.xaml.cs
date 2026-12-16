@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media.Animation;
 using Xplore.Core.Logging;
 using System.Windows.Threading;
 using Xplore.App.Interaction;
@@ -537,7 +538,60 @@ public partial class MainWindow : Window
 
     // ---- tabs ----
 
+    private const double TabScrollStep = 160;
+
     private void Tab_MouseDown(object sender, MouseButtonEventArgs e) => _tabStrip.MouseDown(e);
+
+    private void Tab_Selected(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(() => (sender as TabItem)?.BringIntoView(), DispatcherPriority.Loaded);
+
+    private void TabScrollLeft_Click(object sender, RoutedEventArgs e) => ScrollTabs(sender, -TabScrollStep);
+
+    private void TabScrollRight_Click(object sender, RoutedEventArgs e) => ScrollTabs(sender, TabScrollStep);
+
+    private static void ScrollTabs(object button, double delta)
+    {
+        if (StripOf(button) is not { } strip || strip.Template.FindName("Scroller", strip) is not ScrollViewer scroller)
+            return;
+
+        var start = double.IsNaN(TabScrollTarget(scroller)) ? scroller.HorizontalOffset : TabScrollTarget(scroller);
+        var target = Math.Clamp(start + delta, 0, scroller.ScrollableWidth);
+        scroller.SetValue(TabScrollTargetProperty, target);
+        var animation = new DoubleAnimation(scroller.HorizontalOffset, target, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        animation.Completed += (_, _) => scroller.SetValue(TabScrollTargetProperty, double.NaN);
+        scroller.BeginAnimation(TabScrollOffsetProperty, animation);
+    }
+
+    private static TabControl? StripOf(object element) => (element as FrameworkElement)?.TemplatedParent as TabControl;
+
+    private static double TabScrollTarget(DependencyObject scroller) => (double)scroller.GetValue(TabScrollTargetProperty);
+
+    private static readonly DependencyProperty TabScrollTargetProperty =
+        DependencyProperty.RegisterAttached("TabScrollTarget", typeof(double), typeof(MainWindow), new PropertyMetadata(double.NaN));
+
+    private static readonly DependencyProperty TabScrollOffsetProperty =
+        DependencyProperty.RegisterAttached("TabScrollOffset", typeof(double), typeof(MainWindow),
+            new PropertyMetadata(0.0, (d, e) => ((ScrollViewer)d).ScrollToHorizontalOffset((double)e.NewValue)));
+
+    private void TabScroller_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        var scroller = (ScrollViewer)sender;
+        if (scroller.TemplatedParent is not TabControl strip)
+            return;
+
+        if (strip.Template.FindName("LeftScroll", strip) is UIElement left)
+        {
+            left.IsEnabled = scroller.HorizontalOffset > 0.5;
+        }
+
+        if (strip.Template.FindName("RightScroll", strip) is UIElement right)
+        {
+            right.IsEnabled = scroller.HorizontalOffset < scroller.ScrollableWidth - 0.5;
+        }
+    }
 
     private void Tab_MouseMove(object sender, MouseEventArgs e) => _tabStrip.MouseMove(sender, e);
 

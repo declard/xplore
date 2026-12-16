@@ -238,17 +238,69 @@
             <EventSetter Event="MouseUp" Handler="Tab_MouseUp"/>
             <EventSetter Event="DragOver" Handler="Tab_DragOver"/>
             <EventSetter Event="Drop" Handler="Tab_Drop"/>
+            <EventSetter Event="Selector.Selected" Handler="Tab_Selected"/>
+        </Style>
+
+        <Style x:Key="TabScrollButton" TargetType="RepeatButton">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Margin" Value="2,6,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E1EBF8"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#CCE8FF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#BDBDBD"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="TabStrip" TargetType="TabControl">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
-                        <StackPanel Orientation="Horizontal" Background="#EEF4FB">
-                            <TabPanel IsItemsHost="True" Margin="6,6,0,0" VerticalAlignment="Bottom"/>
-                            <Button Content="+" Width="26" Height="24" Margin="2,6,0,0" Background="Transparent" BorderThickness="0"
-                                    FontSize="16" Command="{Binding DataContext.NewTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        </StackPanel>
+                        <DockPanel Background="#EEF4FB">
+                            <Button DockPanel.Dock="Right" Content="+" Width="26" Height="24" Margin="2,6,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                                    FontSize="16" Command="{Binding DataContext.NewTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Visibility="{Binding ComputedHorizontalScrollBarVisibility, ElementName=Scroller}"/>
+                            <RepeatButton x:Name="RightScroll" DockPanel.Dock="Right" Style="{StaticResource TabScrollButton}" Content="&#xE76C;" Click="TabScrollRight_Click"
+                                          Visibility="{Binding ComputedHorizontalScrollBarVisibility, ElementName=Scroller}"/>
+                            <RepeatButton x:Name="LeftScroll" DockPanel.Dock="Left" Style="{StaticResource TabScrollButton}" Content="&#xE76B;" Click="TabScrollLeft_Click"
+                                          Visibility="{Binding ComputedHorizontalScrollBarVisibility, ElementName=Scroller}"/>
+                            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" ScrollChanged="TabScroller_ScrollChanged">
+                                <ScrollViewer.Template>
+                                    <ControlTemplate TargetType="ScrollViewer">
+                                        <ScrollContentPresenter/>
+                                    </ControlTemplate>
+                                </ScrollViewer.Template>
+                                <StackPanel Orientation="Horizontal" Margin="6,6,0,0" VerticalAlignment="Bottom">
+                                    <TabPanel IsItemsHost="True"/>
+                                    <Button x:Name="InlineAdd" Content="+" Width="26" Height="24" Margin="2,0,0,0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                                            FontSize="16" Command="{Binding DataContext.NewTabCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ComputedHorizontalScrollBarVisibility, ElementName=Scroller}" Value="Visible">
+                                                        <Setter Property="Opacity" Value="0"/>
+                                                        <Setter Property="IsHitTestVisible" Value="False"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -289,7 +341,7 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Background="#EEF4FB">
-            <TabControl Style="{StaticResource TabStrip}" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
+            <TabControl Style="{StaticResource TabStrip}" Margin="0,0,110,0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
                 <TabControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Orientation="Horizontal">
