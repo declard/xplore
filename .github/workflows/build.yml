@@ -12,7 +12,29 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # A branch push that carries a v* tag on the same commit is covered by the tag's own run.
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.tagged.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.ref_type == 'branch'
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: tagged
+        shell: bash
+        run: |
+          skip=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ] && [ -n "$(git tag --points-at HEAD --list 'v*')" ]; then
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
