@@ -43,6 +43,8 @@ public sealed class FocusRing(MainWindow window, DetailsInteractions details, Co
                 var headers = details.Headers().ToList();
                 headers.ElementAtOrDefault(headers.IndexOf(header) + (key == Key.Left ? -1 : 1))?.Focus();
                 return true;
+            case GridViewColumnHeader { Tag: string } when key is Key.Up or Key.Down:
+                return true;
             case FrameworkElement { Tag: "CrumbItem", DataContext: Crumb crumb } item:
                 return HandleCrumbKey(key, item, crumb);
             default:

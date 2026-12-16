@@ -142,6 +142,12 @@ public sealed class DetailsInteractions
             return;
         }
 
+        if (e.Key == Key.Up && Keyboard.Modifiers == ModifierKeys.None && Keyboard.FocusedElement is ListViewItem { DataContext: { } focused } && Details.Items.IndexOf(focused) == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         ICommand? command = (key, Keyboard.Modifiers) switch
         {
