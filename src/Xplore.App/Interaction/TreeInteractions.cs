@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Xplore.App.ViewModels;
+using Xplore.Core.Shell;
 using Xplore.Core.Storage;
 
 namespace Xplore.App.Interaction;
@@ -54,6 +55,14 @@ public sealed class TreeInteractions
             rename.Click += (_, _) => BeginRename(node);
             menu.Items.Add(new Separator());
             menu.Items.Add(rename);
+        }
+
+        if (Stores.Has(path, StoreCapabilities.RealPath))
+        {
+            var properties = new MenuItem { Header = Loc.Get("Menu.Properties") };
+            properties.Click += (_, _) => ShellThread.Run(() => ShellVerbs.Properties([path])).Forget();
+            menu.Items.Add(new Separator());
+            menu.Items.Add(properties);
         }
 
         menu.IsOpen = true;
